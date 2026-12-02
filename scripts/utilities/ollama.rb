@@ -13,7 +13,7 @@ module Ollama
 
   COMMAND = 'ollama'
 
-  # @return [Boolean] true if 'mise' is on PATH
+  # @return [Boolean] true if 'ollama' is on PATH
   def available?
     PathUtils.command_exists?(COMMAND)
   end

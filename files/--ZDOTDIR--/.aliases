@@ -607,7 +607,7 @@ if is_macos && command_exists brew; then
   alias bcg='brew outdated --greedy'
 
   # Upgrades all casks that are outdated (and which have version marked as 'latest')
-  alias bcug='brew upgrade --greedy -y'
+  alias bcug='brew update; brew upgrade --greedy -y'
 
   # Upgrades and cleans up all regular outdated casks and libs (non-greedy).
   # Antidote updates and tap trusting are handled via Brewfile postinstall hooks.

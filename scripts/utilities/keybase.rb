@@ -36,7 +36,7 @@ module Keybase
   # login' itself is deliberately unbounded -- it waits for the user to type the credentials.
   QUERY_TIMEOUT = 20
 
-  # @return [Boolean] true if 'mise' is on PATH
+  # @return [Boolean] true if 'keybase' is on PATH
   def available?
     PathUtils.command_exists?(COMMAND)
   end

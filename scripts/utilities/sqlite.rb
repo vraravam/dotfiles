@@ -14,6 +14,7 @@ module SQLite
 
   COMMAND = 'sqlite3'
 
+  # @return [Boolean] true if 'sqlite3' is on PATH
   def available?
     PathUtils.command_exists?(COMMAND)
   end

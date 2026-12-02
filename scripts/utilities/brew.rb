@@ -24,7 +24,7 @@ module Brew
 
   COMMAND = 'brew'
 
-  # @return [Boolean] true if 'mise' is on PATH
+  # @return [Boolean] true if 'brew' is on PATH
   def available?
     PathUtils.command_exists?(COMMAND)
   end

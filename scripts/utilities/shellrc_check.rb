@@ -60,7 +60,8 @@ module ShellrcCheck
     diff, = Open3.capture3(DIFF_CMD, '-u', downloaded.to_s, repo_copy.to_s)
     Kernel.warn <<~MESSAGE
       ERROR: [FIRST_INSTALL] The curl-downloaded ~/.shellrc differs from the repo version.
-      This indicates GitHub's raw.githubusercontent.com cache is stale.
+      This indicates GitHub's raw.githubusercontent.com cache is stale (if you have pulled within a few mins of the repo having been updated)
+      or if you have local changes that haven't been pushed to remote.
 
       Diff output:
       #{diff.lines.first(DIFF_LINES).join}

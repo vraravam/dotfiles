@@ -144,7 +144,7 @@ module GitHooks
 
   private_class_method :_rubocop
 
-  # @return [Boolean] whether a 'rubocop' executable is on PATH
+  # @return [Boolean] true if 'rubocop' is on PATH
   def _rubocop_installed?
     PathUtils.command_exists?('rubocop')
   end
