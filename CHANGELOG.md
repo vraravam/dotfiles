@@ -4,6 +4,22 @@ For those who follow this repo, here's the changelog for ease of adoption:
 
 ---
 
+### 4.0.32
+
+#### Introduce `ketodisk` to reclaim disk space (APFS clones and compression) from the software-updates cron
+
+* *[scripts/utilities/ketodisk.rb]* New `Ketodisk` utility module, modelled on `antidote.rb`. `Ketodisk.optimize_folders(folders:, report_dir:)` runs the read-only `ketodisk scan <dir>` and then `ketodisk apply --yes --report <file> <dir>` for each folder (`--yes` because there is no TTY under cron). Folders that do not exist are skipped, a missing `ketodisk` binary is skipped quietly, and a failed scan or apply is recorded as a warning (a failed scan skips that folder's apply) without stopping the remaining folders. `default_folders` is `PROJECTS_BASE_DIR`, `~/personal`, `~/Documents` and `~/Desktop`; media folders and `~/Library`, `~/Applications` and `~/Downloads` are deliberately left out (already-compressed media, live databases, running app bundles and transient files).
+* *[scripts/utilities/ketodisk.rb]* `ketodisk apply --report` refuses to overwrite an existing file and one file cannot hold several folders' reports, so each folder gets its own audit report, `~/Downloads/ketodisk-audit-<folder>.json` (via `Ketodisk.report_path`), and the previous run's report is removed right before the new one is written (kept in dry-run mode).
+* *[scripts/software-updates-cron.rb]* New `ketodisk` step (after the antidote step; the step counter goes from 20 to 21) that runs `Ketodisk.optimize_folders` at most once every 24 hours, using the `ketodisk-last-run` marker in `XDG_CACHE_HOME`, because `apply` rewrites files in place and changes their inode/ctime, which makes backup tools re-index them.
+* *[files/--HOME--/Brewfile]* Install `subwaycookiecrunch/ketodisk` (trusted).
+* *[spec/utilities/ketodisk_spec.rb, spec/software_updates_cron_spec.rb]* New spec for the module (scan-then-apply order, per-folder reports, previous-report removal, skip and failure paths, dry-run, missing binary); the cron spec now expects 21 steps.
+
+#### Adopting these changes
+
+* No manual step is required: the next `software-updates-cron.rb` run installs `ketodisk` and, once `ketodisk` is installed, optimizes the folders above. `ketodisk apply` rewrites files in place (there is no documented undo), so keep live databases and running VM images out of those folders, or edit `Ketodisk.default_folders` before the first run.
+
+---
+
 ### 4.0.31
 
 #### Make `template-repository-cloner.rb` a standalone script, fix its bugs, document it and add specs

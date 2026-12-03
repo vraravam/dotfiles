@@ -33,6 +33,7 @@ require_relative 'utilities/env_vars'
 require_relative 'utilities/git_processor'
 require_relative 'utilities/dev_environment'
 require_relative 'utilities/git_workspace'
+require_relative 'utilities/ketodisk'
 require_relative 'utilities/logging'
 require_relative 'utilities/macos'
 require_relative 'utilities/ollama'
@@ -189,7 +190,7 @@ module SoftwareUpdatesCron
   #   outdated after the update pass (empty string if none), as reported by
   #   Brew.outdated_greedy.
   def _run_all_updates
-    @steps = StepCounter.new(20)
+    @steps = StepCounter.new(21)
 
     # Brew update: Brew.sync_bundle checks before running the full bundle install to
     # avoid reinstalling already-installed formulae on every cron run. Brew.update's
@@ -227,6 +228,15 @@ module SoftwareUpdatesCron
 
     _step('antidote plugin update', "#{'Updating'.yellow} #{'antidote plugins'.purple} and regenerating plugin bundle") do
       Antidote.update_and_regenerate_bundle
+    end
+
+    _step('ketodisk', "#{'Reclaiming disk space with'.yellow} #{'ketodisk'.purple}") do
+      # 'ketodisk apply' rewrites every eligible file and changes its inode/ctime (which makes backup tools
+      # re-index it), so run it at most once a day rather than on every cron run.
+      ketodisk_interval = 24 * 3600 # seconds
+      _run_if_due(EnvVars::XDG_CACHE_HOME.join('ketodisk-last-run'), ketodisk_interval, 'ketodisk') do
+        Ketodisk.optimize_folders
+      end
     end
 
     _step('bat cache update', "#{'Updating'.yellow} #{'bat'.purple} cache") do

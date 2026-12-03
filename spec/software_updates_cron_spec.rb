@@ -19,7 +19,7 @@ RSpec.describe SoftwareUpdatesCron do
     stub_const('EnvVars::DOWNLOADS', @tmp)
     stub_const('EnvVars::XDG_CACHE_HOME', @tmp.join('cache'))
     stub_const('EnvVars::PROJECTS_BASE_DIR', @tmp.join('dev'))
-    described_class.instance_variable_set(:@steps, StepCounter.new(20))
+    described_class.instance_variable_set(:@steps, StepCounter.new(21))
   end
 
   after do
@@ -105,7 +105,7 @@ RSpec.describe SoftwareUpdatesCron do
       perform('one', 'a')
       perform('two', 'b')
 
-      expect(titles).to match([/Step 1 of 20.*update one/, /Step 2 of 20.*update two/])
+      expect(titles).to match([/Step 1 of 21.*update one/, /Step 2 of 21.*update two/])
     end
   end
 
