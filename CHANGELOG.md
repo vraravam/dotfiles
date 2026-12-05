@@ -4,6 +4,12 @@ For those who follow this repo, here's the changelog for ease of adoption:
 
 ---
 
+### 4.0.33
+
+#### Update ssh global config for better security
+
+---
+
 ### 4.0.32
 
 #### Introduce `ketodisk` to reclaim disk space (APFS clones and compression) from the software-updates cron
