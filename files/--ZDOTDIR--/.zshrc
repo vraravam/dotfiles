@@ -49,28 +49,11 @@ if [[ -o interactive && -o zle && -t 1 ]] && (( $+commands[starship] )); then
   # Source ftl-prompt function directly from antidote cache
   load_file_if_exists "${ANTIDOTE_HOME}/github.com/mattmc3/starship-ftl/ftl-prompt.zsh"
 
-  # ftl-prompt draws the instant prompt by expanding PS1 (one starship run) and, by design,
-  # expands it again for the first real prompt (a second run, ~60-100ms in a git repo). The
-  # shell state is identical at both points, so keep the first expansion's result
-  # (_ftl_first_ps1, still containing the %{ %} / %F sequences) and show it for the first real
-  # prompt too; _ftl_restore_ps1 (registered below, after starship's init sets PS1) puts the
-  # live PS1 back as soon as that prompt is painted. The override replaces ftl-prompt's own
-  # helper of the same name and must be kept in step with it.
-  if (($+functions[_ftl_prompt_expand])); then
-    _ftl_prompt_expand() {
-      emulate -L zsh
-      setopt prompt_subst
-      # In iTerm2, render the prompt marks into the kept copy so the first real prompt has
-      # them like every later one (starship picks them up from these variables, see the
-      # env_var segments in starship.toml); they are stripped from the instant prompt that is
-      # drawn here, which has never carried marks.
-      if [[ -n "${ITERM_SESSION_ID:-}" ]]; then
-        local -x _STARSHIP_ITERM2_MARK_A=$'\e]133;A\a' _STARSHIP_ITERM2_MARK_B=$'\e]133;B\a'
-      fi
-      typeset -g _ftl_first_ps1=${(e)1}
-      print -nr -- ${(%)${_ftl_first_ps1//$'\e]133;'[AB]$'\a'/}}
-    }
-  fi
+  # The instant prompt is the cheap '[profiles] ftl-prompt' of starship.toml (drawn with -P below):
+  # the directory and character only, no git segments. Rendering the full prompt up front cost a
+  # whole starship run (~45ms in a git repo) before anything could be drawn, which was ~75% of the
+  # startup profile. The first real prompt then renders in full once the rest of .zshrc has loaded.
+  # Do not reuse the instant prompt's string for it: it lacks the git segments.
 
   # Feeds starship's [env_var.GIT_SIZE] segment (replaces a custom module that forked sh +
   # git + awk on every prompt). Defined and called here, before the instant prompt is drawn,
@@ -129,6 +112,70 @@ if [[ -o interactive && -o zle && -t 1 ]] && (( $+commands[starship] )); then
   }
   _prompt_git_size
 
+  # Feeds starship's [env_var.GIT_BRANCH] segment, which replaces the git_branch module. In a
+  # repository using the reftable ref format starship cannot read the refs itself (gitoxide has no
+  # reftable support yet), so for git_branch it forks 'git symbolic-ref HEAD' and 'git for-each-ref'
+  # on every prompt (~15ms; a files-format repo needs no fork at all). This does the same job with
+  # zsh builtins: .git/HEAD is read with 'read' for a files-format repository ('ref: refs/heads/<name>').
+  # A reftable repository keeps only the stub 'ref: refs/heads/.invalid' there, so the name comes from
+  # one 'git symbolic-ref', cached until '.git/reftable/tables.list' changes. Every ref update rewrites
+  # that file through a lock and a rename (new inode), so inode plus mtime is a complete cache key and
+  # a checkout is picked up at the next prompt. Without a readable stack (a worktree or submodule
+  # whose '.git' is a file) git is simply asked on every prompt. A detached HEAD shows 'HEAD', like
+  # the module; names over 32 characters are cut to 32 plus an ellipsis, like truncation_length.
+  # Outside a repository the variable is unset, which hides the segment.
+  # Unlike _prompt_git_size this is not called before the instant prompt: that prompt (the
+  # '[profiles] ftl-prompt' of starship.toml) has no branch, and in a reftable repository the first
+  # call forks git (~10ms of first_prompt_lag); the precmd hook registered below covers the first prompt.
+  typeset -g _prompt_git_branch_key='' _prompt_git_branch_val=''
+  _prompt_git_branch() {
+    local dir="${PWD}"
+    until [[ -e "${dir}/.git" ]]; do
+      if [[ "${dir}" == / ]]; then
+        unset _STARSHIP_GIT_BRANCH
+        return 0
+      fi
+      dir="${dir:h}"
+    done
+
+    local gitdir="${dir}/.git" head=''
+    if [[ -f "${gitdir}" ]]; then
+      # A worktree or submodule: '.git' is a file holding 'gitdir: <path>'.
+      IFS= read -r head <"${gitdir}" 2>/dev/null
+      gitdir="${head#gitdir: }"
+      [[ "${gitdir}" == /* ]] || gitdir="${dir}/${gitdir}"
+      head=''
+    fi
+    IFS= read -r head <"${gitdir}/HEAD" 2>/dev/null
+    if [[ -z "${head}" ]]; then
+      unset _STARSHIP_GIT_BRANCH
+      return 0
+    fi
+
+    local branch=''
+    if [[ "${head}" == 'ref: refs/heads/.invalid' ]]; then
+      local key=''
+      local -A stack
+      if zstat -H stack -- "${gitdir}/reftable/tables.list" 2>/dev/null; then
+        key="${gitdir}:${stack[inode]}:${stack[mtime]}"
+      fi
+      if [[ -n "${key}" && "${key}" == "${_prompt_git_branch_key}" ]]; then
+        branch="${_prompt_git_branch_val}"
+      else
+        branch="$(command git -C "${dir}" symbolic-ref --quiet --short HEAD 2>/dev/null)"
+        : "${branch:=HEAD}"
+        _prompt_git_branch_key="${key}"
+        _prompt_git_branch_val="${branch}"
+      fi
+    elif [[ "${head}" == 'ref: '* ]]; then
+      branch="${${head#ref: }#refs/heads/}"
+    else
+      branch=HEAD
+    fi
+    if ((${#branch} > 32)); then branch="${branch[1,32]}"$'\u2026'; fi
+    typeset -gx _STARSHIP_GIT_BRANCH="${branch}"
+  }
+
   # Draw instant prompt (loads starship theme, captures output during startup)
   # Only call if ftl-prompt function was successfully loaded.
   #
@@ -138,7 +185,7 @@ if [[ -o interactive && -o zle && -t 1 ]] && (( $+commands[starship] )); then
   # here is 'credential.helper=osxkeychain', which a prompt never needs but real git does.
   # A prefix assignment on a function call is restored when it returns, so nothing leaks.
   if (( $+functions[ftl-prompt] )); then
-    GIT_CONFIG_NOSYSTEM=1 ftl-prompt starship
+    GIT_CONFIG_NOSYSTEM=1 ftl-prompt -P starship
 
     # Transient prompt: a finished command line collapses to the short '[profiles] transient'
     # prompt of starship.toml, so scrollback reads as a list of commands. Loaded here and not
@@ -279,7 +326,11 @@ autoload -Uz zrecompile
 # Usage: _defer_or_run <command> [args...]
 _defer_or_run() {
   if (($+functions[zsh-defer])); then
-    zsh-defer "$@"
+    # -mpr: skip zsh-defer's per-task precmd hooks (-m), 'zle reset-prompt' (-p) and 'zle -R' (-r).
+    # By default all three run after EVERY task, and the reset-prompt re-renders the whole starship
+    # prompt (~50ms, git forks included): with ~22 deferred tasks that was ~1.4s of idle-time work
+    # that also blocks input. One default-options task at the very end of this file does them once.
+    zsh-defer -mpr "$@"
   else
     "$@"
   fi
@@ -444,7 +495,10 @@ _deferred_mise_activation() {
       # (_mise_hook() { ... }) and indented references are multi-line/indented and do not match.
       _generate_mise_activate_cache() {
         mise activate zsh 2>/dev/null | /usr/bin/grep -v '^_mise_hook$'
-        printf '%s\n' 'if (( $+functions[zsh-defer] )); then zsh-defer _mise_hook; else _mise_hook; fi'
+        # -mpr, like _defer_or_run: this task must not re-run the precmd hooks or re-render the whole
+        # starship prompt (zsh-defer's defaults), which would be one more reset-prompt (~50ms) after
+        # everything else; it only has to export mise's environment.
+        printf '%s\n' 'if (( $+functions[zsh-defer] )); then zsh-defer -mpr _mise_hook; else _mise_hook; fi'
       }
       cache_and_source_command_output "${mise_activate_cache}" _generate_mise_activate_cache "${mise_bin}"
       unfunction _generate_mise_activate_cache
@@ -538,22 +592,7 @@ if (($+commands[starship])); then
   # unchanged. The right prompt (RPROMPT) has no git segments, so it needs nothing.
   PROMPT=${PROMPT/#\$\(/\$\(GIT_CONFIG_NOSYSTEM=1 }
   if (($+functions[_prompt_git_size])); then precmd_functions+=(_prompt_git_size); fi
-
-  # First real prompt reuses the instant prompt's rendered PS1 (see the _ftl_prompt_expand
-  # override above); the '${...}' is expanded by prompt_subst without re-scanning its result,
-  # so characters like '$' or '`' in a path cannot be re-evaluated.
-  if [[ -n "${_ftl_first_ps1:-}" ]]; then
-    typeset -g _ftl_live_ps1="${PS1}"
-    PS1='${_ftl_first_ps1}'
-    _ftl_restore_ps1() {
-      PS1="${_ftl_live_ps1}"
-      unset _ftl_first_ps1 _ftl_live_ps1
-      add-zle-hook-widget -d zle-line-init _ftl_restore_ps1
-      unfunction _ftl_restore_ps1
-    }
-    autoload -Uz add-zle-hook-widget
-    add-zle-hook-widget zle-line-init _ftl_restore_ps1
-  fi
+  if (($+functions[_prompt_git_branch])); then precmd_functions+=(_prompt_git_branch); fi
 fi
 
 # setup paths in the beginning so that all other conditions work correctly
@@ -870,6 +909,12 @@ typeset +x FPATH fpath CDPATH cdpath
 
 # for profiling zsh, see: https://unix.stackexchange.com/a/329719/27109
 # execute 'ZSH_PROFILE=true zsh' and run 'zprof' to get the details
+# Queued last, so it runs after every other deferred task (zsh-defer runs its queue in order), and
+# with zsh-defer's default options on purpose: the precmd hooks (a deferred plugin's, e.g. the
+# terminal title) and one 'zle reset-prompt' happen once here instead of after each task (see
+# _defer_or_run, and the defer-options in scripts/utilities/antidote.rb for the antidote bundle).
+if (($+functions[zsh-defer])); then zsh-defer :; fi
+
 if [[ -n "${ZSH_PROFILE:-}" ]]; then zprof; fi
 
 # iTerm2 shell integration: output marks C (command start) and D (command end).
@@ -920,12 +965,6 @@ if [[ -n "${ITERM_SESSION_ID:-}" ]]; then
   precmd_functions=(_iterm2_precmd_before "${precmd_functions[@]:-}")
   precmd_functions+=(_iterm2_precmd_after)
   preexec_functions+=(_iterm2_preexec)
-
-  # Hand the mark escape sequences to starship's env_var modules (see [env_var.ITERM2_MARK_A]
-  # in starship.toml). Exported only here -- inside iTerm2 and after .zshrc has finished
-  # loading -- so no marks appear in other terminals or during shell initialization.
-  export _STARSHIP_ITERM2_MARK_A=$'\e]133;A\a'
-  export _STARSHIP_ITERM2_MARK_B=$'\e]133;B\a'
 
   # Output mark A manually for the initial prompt that's already visible.
   # This ensures the very first prompt (which appeared during .zshrc loading) has marks,

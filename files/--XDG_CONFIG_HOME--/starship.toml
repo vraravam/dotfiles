@@ -8,13 +8,13 @@
 # Design philosophy:
 #   - Use built-in modules over custom segments (10-100x faster, automatic caching)
 #   - Let git_status provide dirty indicator (yellow symbols when changes exist)
-#   - Keep git_branch always green (consistent visual anchor)
+#   - Keep the git branch always green (consistent visual anchor)
 #   - Eliminate subprocess overhead (no custom when conditions or shell commands)
 #
 # Colors:
 #   os_icon:   bg=white,  fg=#000000 (explicit black to avoid terminal remapping)
 #   directory: bg=blue,   fg=#e4e4e4 (repo root anchor in bright-white bold)
-#   git_branch: bg=green, fg=black   (always green - clean visual anchor)
+#   git branch: bg=green, fg=black   (always green - clean visual anchor)
 #   git_status: bg=yellow, fg=black  (only shown when dirty - yellow symbols indicate changes)
 #   status:    ✔ bold green / ✘ bold red (no background, right prompt)
 #   cmd_dur:   bg=cyan,   fg=black  (only shown when command took ≥ 3 seconds)
@@ -33,11 +33,11 @@ add_newline = false
 command_timeout = 1000
 
 # ── Left prompt ───────────────────────────────────────────────────────────────
-# Segment order: iterm2 mark A -> os -> directory -> git_branch -> git_size -> git_status -> git_state -> iterm2 mark B -> character
+# Segment order: os -> directory -> git branch -> git_size -> git_status -> git_state -> character
 # Arrow separators transition: white -> blue -> green -> (yellow if dirty) -> terminal default
 #
 # Design:
-# - git_branch: Always green (visual anchor)
+# - branch (env_var.GIT_BRANCH): Always green (visual anchor)
 # - git_size: Shows repo size on green background
 # - git_status: Yellow symbols when dirty/ahead/behind; a plain green arrow when the
 #   branch has an upstream and is not ahead/behind (see [git_status]'s 'up_to_date'
@@ -52,34 +52,33 @@ command_timeout = 1000
 # - Clean but ahead/behind: green branch -> size -> yellow symbols (⇡/⇣) -> yellow arrow
 # - Dirty & ahead/behind: green branch -> size -> yellow symbols -> yellow arrow -> yellow ahead/behind -> yellow arrow
 #
-# Performance: Built-in Rust modules only (zero forks, gitoxide-based). The repo-size and
-# iTerm2-mark segments are env_var modules fed by .zshrc (see [env_var.GIT_SIZE] and
-# [env_var.ITERM2_MARK_A] below) because every 'custom' module forks a shell per prompt
+# Performance: Built-in Rust modules only (zero forks, gitoxide-based). The repo-size is env_var modules
+# fed by .zshrc (see [env_var.GIT_SIZE] below) because every 'custom' module forks a shell per prompt
 # ('when' and 'command' each fork one), which dominated the prompt render time.
 #
-# iTerm2 shell integration: mark A (prompt start) + mark B (prompt end) output by starship (via env_var).
 # Newline output in precmd hook (runs before starship).
 format = """
-${env_var.ITERM2_MARK_A}\
 [$os](bg:white fg:black)\
 [\uE0B0](fg:white bg:blue)\
 [$directory](bg:blue fg:#e4e4e4)\
-$git_branch\
+${env_var.GIT_BRANCH}\
 ${env_var.GIT_SIZE}\
 $git_status\
 $git_state\
-${env_var.ITERM2_MARK_B}\
 $character"""
 
-# ── Transient prompt (starship-ftl) ───────────────────────────────────────────
-# What a finished command line collapses to (see 'ftl-transient on' in .zshrc, which looks
-# for a profile of this name). The character module keeps the success/error colors, so the
-# status of each command stays visible in scrollback. Rendered once per prompt in precmd.
-# The iTerm2 prompt marks of the full prompt are not part of this profile.
-# Transient profile (FTL commands) is commented out because including it would show
-# just the success/error character in the prompt, which collapses to an almost-empty
-# transient and makes the right prompt disappear. This keeps the duration/status/time
-# visible by showing them in each segment instead of having one collapsed "transient" profile.
+# ── Transient prompt (not enabled) ────────────────────────────────────────────
+# No '[profiles] transient' is defined and the starship-ftl 'ftl-transient on' lines in .zshrc
+# are commented out: a collapsed transient would show only the success/error character and
+# make the right prompt (duration/status/time) disappear. Each segment already carries its
+# own status, so scrollback keeps that information without a transient profile.
+#
+# TODO: once https://github.com/starship/starship/pull/7935 (opt-in native zsh transient
+# prompts) is merged and released, re-evaluate: use the built-in option instead of the
+# starship-ftl ftl-transient.zsh hook (which costs one extra starship run per prompt), and
+# check whether the right prompt can be kept in the transient form. Then drop the commented
+# ftl-transient lines in files/--ZDOTDIR--/.zshrc. starship-ftl itself is still needed for
+# the instant prompt unless that is replaced too.
 
 # ── Right prompt ──────────────────────────────────────────────────────────────
 # Segment order: status -> cmd_duration -> jobs -> context -> time
@@ -93,19 +92,26 @@ $username$hostname\
 [\uE0B2](fg:white bg:black)\
 $time"""
 
-# Palette - named aliases used by some segments below (not all segments use these;
-# some hardcode colors directly where palette references don't resolve in style strings)
+# Palette - named aliases used by the segments below (other segments hardcode their
+# colors directly)
 palette = "rainbow"
 
+# ── Instant prompt (starship-ftl) ─────────────────────────────────────────────
+# Drawn by 'ftl-prompt -P starship' in .zshrc before the rest of the config loads, then replaced
+# by the full prompt. Same segments and colors as the left prompt up to the directory, with
+# nothing that shells out (no git): rendering the full prompt up front cost ~45ms per new shell.
+# Keep the colors in step with 'format' above.
+[profiles]
+ftl-prompt = """
+[$os](bg:white fg:black)\
+[\uE0B0](fg:white bg:blue)\
+[$directory](bg:blue fg:#e4e4e4)\
+[\uE0B0](fg:blue)\
+$character"""
+
 [palettes.rainbow]
-color_os        = "white"
-color_os_fg     = "black"
 color_dir       = "blue"
 color_dir_fg    = "color254"   # resolves to #e4e4e4
-color_git       = "green"
-color_git_fg    = "black"
-color_git_dirty = "yellow"     # used by dirty-state git segment (modified/staged/untracked/stashed)
-color_status_fg = "green"
 color_jobs_fg   = "cyan"
 color_ctx_fg    = "yellow"
 color254        = "#e4e4e4"
@@ -132,8 +138,6 @@ read_only = " ⭐"
 read_only_style = "bg:color_dir fg:color_dir_fg"
 truncation_length = 100
 truncate_to_repo = false
-truncation_symbol = "…/"
-home_symbol = "~"
 # repo_root_format removed because when the repo root coincides with the home
 # directory (e.g. bare dotfiles repo at ~/.git), $before_root_path incorrectly
 # includes the path after the repo root, producing duplicate directory output:
@@ -142,7 +146,7 @@ home_symbol = "~"
 
 # ── Git branch & status ───────────────────────────────────────────────────────
 # Design philosophy (following GitHub issue #7556 comment):
-# - git_branch: Always green background (consistent visual anchor)
+# - branch (env_var.GIT_BRANCH): Always green background (consistent visual anchor)
 # - git_status: Yellow background with symbols when dirty/ahead/behind; a plain green
 #   arrow (no background) when there's an upstream with no ahead/behind -- see the
 #   detailed trade-off comment on [git_status] below.
@@ -158,18 +162,28 @@ home_symbol = "~"
 #
 # See: https://github.com/starship/starship/issues/7556#issuecomment-5397167112
 
-[git_branch]
-disabled = false
-# Always show branch with green background (no conditional styling)
-# Trailing space on green background for smooth transition to git_size
-format = "[\uE0B0](fg:blue bg:green)[ \uf126 $branch ](bg:green fg:black)"
-style = "bg:green fg:black"
-symbol = ""
-truncation_length = 32
-truncation_symbol = "…"
+# The branch is an env_var segment fed by .zshrc ('_STARSHIP_GIT_BRANCH', set by the
+# _prompt_git_branch precmd hook), not the built-in git_branch module: in a reftable repository
+# (git's default for new repositories since 2.5x; gitoxide cannot read it) git_branch forks
+# 'git symbolic-ref' and 'git for-each-ref' on every prompt, ~15ms, whatever its format. The hook
+# reads the branch with zsh builtins instead and only forks git when the reftable stack changed.
+# It shows 'HEAD' when detached and cuts names over 32 characters, like git_branch did.
+# Always shown with a green background (no conditional styling); the trailing space gives a
+# smooth transition to the git_size segment.
+#
+# TODO: switch back to the built-in git_branch module (format
+# "[\uE0B0](fg:blue bg:green)[ \uf126 $branch ](bg:green fg:black)", truncation_length = 32), then
+# remove _prompt_git_branch and its precmd registration from files/--ZDOTDIR--/.zshrc, once starship
+# stops forking git for reftable repositories: either gitoxide reads reftable natively (tracked in
+# https://github.com/GitoxideLabs/gitoxide/discussions/2798; the first attempt, PR 2965, was closed
+# unmerged) or starship derives the branch from its single 'git status --porcelain=2 --branch' run.
+# Verify with: GIT_CONFIG_NOSYSTEM=1 starship module git_branch, with a 'git' wrapper on PATH that
+# logs its calls, in a reftable repository (extensions.refstorage=reftable in .git/config).
+[env_var.GIT_BRANCH]
+variable = "_STARSHIP_GIT_BRANCH"
+format = "[\uE0B0](fg:blue bg:green)[ \uf126 $env_value ](bg:green fg:black)"
 
 [git_status]
-disabled = false
 # $all_status (dirty file changes) and $ahead_behind (ahead/behind/diverged/synced vs
 # upstream) are split into two independently-conditional pieces rather than one shared
 # bracket -- this lets $ahead_behind's 'up_to_date' branch render unconditionally
@@ -185,7 +199,6 @@ disabled = false
 # own entry/exit powerline arrows since the format string can't know at render time
 # whether the other half will also be visible.
 format = "([\uE0B0](fg:green bg:yellow)[ $all_status ](bg:yellow fg:black)[\uE0B0](fg:yellow))$ahead_behind"
-style = "bg:yellow fg:black"
 # Status symbols with counts
 modified = "!${count}"
 staged = "+${count}"
@@ -222,36 +235,12 @@ up_to_date = "[\uE0B0](fg:green)"
 # segment order and colors described at the top of this file.
 #
 # Visual integration:
-# - Placed after git_branch on green background
+# - Placed after the branch on green background
 # - No trailing arrow (git_status provides the transition: either its own yellow
 #   entry arrow when dirty, or up_to_date's plain green arrow when clean and synced)
 [env_var.GIT_SIZE]
 variable = "_STARSHIP_GIT_SIZE"
 format = "[$env_value ](bg:green fg:black)"
-
-# ── iTerm2 shell integration marks A and B (env_var, populated by .zshrc) ────
-# Mark A (prompt start) and mark B (prompt end) for iTerm2 shell integration.
-# Newline output in precmd hook (runs before starship renders).
-# Marks C/D (command start/end) output in preexec/precmd hooks in .zshrc.
-#
-# The complete set of 4 marks enables full iTerm2 features:
-#   - Command output selection (⌘⇧A)
-#   - Mark navigation/cycling (⌘↑ / ⌘↓ with wraparound)
-#   - Shell integration features without iTerm2's auto-detection
-#
-# The escape sequences are exported once by .zshrc's iTerm2 block as
-# '_STARSHIP_ITERM2_MARK_A' / '_STARSHIP_ITERM2_MARK_B', and only after .zshrc has
-# finished loading and only inside iTerm2, so an unset variable (anywhere else, or during
-# shell initialization) renders nothing. Using env_var instead of custom modules avoids
-# forking two shells per module per prompt.
-[env_var.ITERM2_MARK_A]
-variable = "_STARSHIP_ITERM2_MARK_A"
-format = "$env_value"
-
-[env_var.ITERM2_MARK_B]
-variable = "_STARSHIP_ITERM2_MARK_B"
-format = "$env_value"
-description = "iTerm2 prompt end mark (after visible prompt content)"
 
 # ── Exit status ───────────────────────────────────────────────────────────────
 # ✔ in bold green on zero exit; ✘ in bold red on non-zero exit.
@@ -262,11 +251,6 @@ format = "[$symbol]($style) "
 style = "bold red"
 success_symbol = "[✔](bold green)"
 symbol = "✘"
-not_executable_symbol = "✘"
-not_found_symbol = "✘"
-sigint_symbol = "✘"
-signal_symbol = "✘"
-map_symbol = true
 
 # ── Command duration ──────────────────────────────────────────────────────────
 # Only shown when the last command took ≥ 3 seconds.
@@ -275,35 +259,20 @@ map_symbol = true
 [cmd_duration]
 min_time = 3_000
 format = "[\uE0B2](fg:cyan bg:black)[ took $duration ](fg:black bg:cyan)[\uE0B3](fg:black bg:cyan)"
-show_milliseconds = false
 
 # ── Background jobs ───────────────────────────────────────────────────────────
 # Shows ⚙ when there is at least one background job.
 [jobs]
 format = "[$symbol](fg:color_jobs_fg) "
 symbol = "⚙"
-number_threshold = 1
-symbol_threshold = 1
-
-# ── Direnv ────────────────────────────────────────────────────────────────────
-# Disabled: ~/.envrc exists so DIRENV_DIR is always set, making the segment
-# permanently visible which is not useful.
-[env_var.DIRENV_DIR]
-disabled = true
 
 # ── Username/hostname (context) ───────────────────────────────────────────────
-# Only shown when in an SSH session or running as root (show_always = false).
-# (hidden by default).
+# Only shown in an SSH session or when running as root (the modules' defaults).
 [username]
 format = "[$user](fg:color_ctx_fg)"
-style_user = "fg:color_ctx_fg"
-style_root = "fg:red bold"
-show_always = false
 
 [hostname]
 format = "[@$hostname ](fg:color_ctx_fg)"
-style = "fg:color_ctx_fg"
-ssh_only = true
 
 # ── Time ──────────────────────────────────────────────────────────────────────
 # 12-hour clock, format "%I:%M:%S %p" (e.g. 11:30:00 AM).
@@ -312,14 +281,6 @@ ssh_only = true
 disabled = false
 format = "[ $time ](fg:black bg:white)"
 time_format = "%I:%M:%S %p"
-use_12hr = true
-
-# ── Prompt character ──────────────────────────────────────────────────────────
-# ❯ in green on success, red on error. ❮ in vi command mode.
-[character]
-success_symbol = "[❯](bold green)"
-error_symbol = "[❯](bold red)"
-vimcmd_symbol = "[❮](bold green)"
 
 # ── Git operation state (built-in module) ────────────────────────────────────
 # Shown in bold red when a multi-step git operation is in progress:
@@ -332,52 +293,3 @@ merge = ">> MERGING <<"
 cherry_pick = ">> CHERRY-PICKING <<"
 revert = ">> REVERTING <<"
 bisect = ">> BISECTING <<"
-
-# ── Disabled modules ─────────────────────────────────────────────────────────
-[aws]
-disabled = true
-[gcloud]
-disabled = true
-[azure]
-disabled = true
-[terraform]
-disabled = true
-[kubernetes]
-disabled = true
-[python]
-disabled = true
-[nodejs]
-disabled = true
-[ruby]
-disabled = true
-[golang]
-disabled = true
-[rust]
-disabled = true
-[java]
-disabled = true
-[docker_context]
-disabled = true
-[package]
-disabled = true
-
-# ── Enabled lightweight modules ──────────────────────────────────────────────
-# mise: shown only when a project has an active mise runtime (auto-detected by
-# .mise.toml, .tool-versions, etc.). Quiet by default - only renders when used.
-[mise]
-disabled = false
-format = "[ ⇪ $health ]($style)"
-style = "fg:cyan"
-
-# direnv: shown when an .envrc is loaded for the current directory. Useful as
-# a visual confirmation that direnv has applied its env vars.
-[direnv]
-disabled = false
-format = "[ direnv $loaded$allowed]($style) "
-style = "fg:yellow"
-symbol = "📁 "
-allowed_msg = ""
-not_allowed_msg = "[!]"
-denied_msg = "[✗]"
-loaded_msg = ""
-unloaded_msg = "[?]"

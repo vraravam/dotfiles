@@ -29,6 +29,16 @@ module Antidote
   include Core  # For instance methods (in blocks)
   extend Core   # For module methods
 
+  # Run by `zsh -fc` to generate the bundle. defer-options is passed to every `zsh-defer source`
+  # line antidote writes for a `kind:defer` bundle. zsh-defer's default is all of its actions
+  # (12dmszpr), which re-runs every precmd hook (-m) and does `zle reset-prompt` (-p) and `zle -R`
+  # (-r) after EACH deferred task; with ~22 tasks that re-rendered the starship prompt ~22 times
+  # (about 50ms each, git forks included) in the idle time after startup, blocking input meanwhile.
+  # .zshrc queues one final default-options task so those run once after everything has loaded.
+  BUNDLE_SCRIPT = <<~'ZSH'.chomp.freeze
+    source "$1"; zstyle ':antidote:bundle:*' defer-options -mpr; antidote bundle
+  ZSH
+
   # Note: Logging methods must be qualified (Logging.debug, Logging.info, etc.)
   # because 'include Logging' + 'extend self' doesn't make included methods
   # available as module methods.
@@ -78,7 +88,7 @@ module Antidote
     # so no shell redirect (<) is needed -- array form avoids a shell layer.
     # Use explicit UTF-8 encoding to avoid "invalid byte sequence in US-ASCII".
     bundle_content, stderr_str, status = Open3.capture3(
-      'zsh', '-fc', 'source "$1"; antidote bundle', '--', antidote_zsh.to_s,
+      'zsh', '-fc', BUNDLE_SCRIPT, '--', antidote_zsh.to_s,
       stdin_data: plugin_txt.read(encoding: 'UTF-8')
     )
 

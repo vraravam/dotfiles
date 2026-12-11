@@ -131,6 +131,7 @@ cask 'google-chrome@beta'
 cask 'keepassxc'
 cask 'keycastr'  # , postinstall: "\"#{setup_login_items_script}\" -a 'Keycastr'"
 cask 'keyclu', postinstall: "\"#{setup_login_items_script}\" -a 'KeyClu'" if is_arm
+cask 'libreoffice'
 cask 'microsoft-edge@beta'
 cask 'microsoft-teams'
 cask 'okta-verify', postinstall: "\"#{setup_login_items_script}\" -a 'Okta Verify 2'"

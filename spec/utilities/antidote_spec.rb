@@ -64,7 +64,7 @@ RSpec.describe Antidote do
 
       it 'regenerates the bundle from the plugin list and writes it' do
         expect(Open3).to receive(:capture3)
-            .with('zsh', '-fc', 'source "$1"; antidote bundle', '--', antidote_zsh.to_s,
+            .with('zsh', '-fc', described_class::BUNDLE_SCRIPT, '--', antidote_zsh.to_s,
                   stdin_data: "zsh-users/zsh-autosuggestions\n")
             .and_return(['# generated bundle', '', ok])
 

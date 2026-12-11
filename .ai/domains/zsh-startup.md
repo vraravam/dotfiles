@@ -431,6 +431,14 @@ zprof
   (never exported -- real git needs the system `credential.helper`). Without it starship forks
   `git config -l --show-origin` on every run (~12ms). Keep `core.fsMonitor` off in the global git
   config (see `git-config.md`): with it on, starship cannot use gitoxide and forks `git status`.
+  **Reftable repositories** (`extensions.refstorage=reftable`, git's default for new repositories and
+  the format `git migrate-reftable` converts to) have the same effect: gitoxide cannot read them, so
+  starship forks `git symbolic-ref`, `git for-each-ref` (`git_branch`) and `git status` (`git_status`)
+  on every prompt, ~12ms more than a files-format repository (32ms vs 20ms measured). The branch is
+  therefore not the `git_branch` module but the `[env_var.GIT_BRANCH]` segment fed by the
+  `_prompt_git_branch` precmd hook in `.zshrc` (zsh builtins, one cached `git symbolic-ref` per change
+  of `.git/reftable/tables.list`); only the `git status` fork remains. Switch back to `git_branch` once
+  gitoxide reads reftable or starship stops forking for it (TODO in `starship.toml`).
   Measure prompt changes with `zsh-bench` (`bench_zsh`), which scrubs `GIT_*` from the
   environment, so test config changes in files, not with env overrides.
 - Mise activation (1-2ms) - cache activation script
