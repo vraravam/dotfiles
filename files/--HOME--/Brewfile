@@ -58,6 +58,8 @@ setup_login_items_script = "${HOME}/.config/dotfiles/scripts/setup-login-item.rb
 if keybase_enabled
   cask 'keybase',
     postinstall: "\"#{setup_login_items_script}\" -a 'Keybase' && " \
+                 "rm -rf /usr/local/bin/keybase && " \
+                 "rm -rf /usr/local/bin/git-remote-keybase && " \
                  "ln -sf '/Applications/Keybase.app/Contents/SharedSupport/bin/keybase' \"${HOMEBREW_PREFIX}/bin/keybase\" && " \
                  "ln -sf '/Applications/Keybase.app/Contents/SharedSupport/bin/git-remote-keybase' \"${HOMEBREW_PREFIX}/bin/git-remote-keybase\""
 end
@@ -191,7 +193,7 @@ is_vscode_installed = !`PATH="/opt/homebrew/bin:/usr/local/bin:${PATH}" which co
 if is_vscode_installed
   vscode 'britesnow.vscode-toggle-quotes'
   vscode 'codezombiech.gitignore'
-  vscode 'continue.continue'
+  # vscode 'continue.continue'
   vscode 'davidanson.vscode-markdownlint'
   vscode 'dbaeumer.vscode-eslint'
   vscode 'digitalbrainstem.javascript-ejs-support'
@@ -199,7 +201,7 @@ if is_vscode_installed
   vscode 'editorconfig.editorconfig'
   vscode 'esbenp.prettier-vscode'
   vscode 'genuitecllc.codetogether'
-  vscode 'github.vscode-github-actions'
+  # vscode 'github.vscode-github-actions'
   vscode 'google.geminicodeassist'
   vscode 'ibm.output-colorizer'
   vscode 'mechatroner.rainbow-csv'
@@ -211,6 +213,7 @@ if is_vscode_installed
   vscode 'ms-vscode.vscode-typescript-next'
   vscode 'oderwat.indent-rainbow'
   vscode 'orta.vscode-jest'
+  vscode 'pascalreitermann93.vscode-yaml-sort'
   vscode 'redhat.vscode-yaml'
   vscode 'richie5um2.vscode-sort-json'
   vscode 'shopify.ruby-lsp'

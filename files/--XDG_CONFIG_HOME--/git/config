@@ -806,7 +806,6 @@
 [stash]
   showIncludeUntracked = true
   showPatch = true
-  untracked = true
 [status]
   branch = true
   showStash = true

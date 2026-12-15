@@ -4,6 +4,19 @@ For those who follow this repo, here's the changelog for ease of adoption:
 
 ---
 
+### 4.0.34
+
+* Added a new alias to print all colors
+* Cleaned up leftover executables in `/usr/local/bin` when installing `keybase`
+* Renamed `edit` to `e` and `edit-gist` to `e-dot` for lesser typing
+* Removed `stash.untracked = true` from git config since this isn't working.
+
+#### Adopting these changes
+
+* Quit and restart your Terminal app for the ZSH autocorrect changes to take effect
+
+---
+
 ### 4.0.33
 
 #### Faster zsh startup and prompt (cheap instant prompt, far fewer idle-time prompt redraws, hook-fed git branch), a leaner `starship.toml`, and stronger ssh crypto defaults

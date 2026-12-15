@@ -467,6 +467,9 @@ light_cyan()   { _colorize "${LIGHT_CYAN}"   "${1:-}"; }
 light_gray()   { _colorize "${LIGHT_GRAY}"   "${1:-}"; }
 white()        { _colorize "${WHITE}"        "${1:-}"; }
 
+# Generic (for reference) function to print all colors
+alias color='for x in {0..255};{ printf "%3s \e[;38;5;${x}mColor\e[m\n" $((x++));}|column'
+
 # Logging functions are pure formatters: prefix + message. They do NOT apply
 # tilde substitution. Any path in the message must be passed through a color
 # function (yellow/cyan/etc.) which applies substitution automatically, or
