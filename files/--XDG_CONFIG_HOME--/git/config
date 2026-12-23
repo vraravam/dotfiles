@@ -818,6 +818,7 @@
 [tag]
   sort = -version:refname   # sort tags by version number (descending)
 [transfer]
+  connectivityCheck = auto
   fsckObjects = true
 [user]
   useConfigOnly = true

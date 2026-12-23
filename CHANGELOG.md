@@ -4,6 +4,12 @@ For those who follow this repo, here's the changelog for ease of adoption:
 
 ---
 
+### 4.0.35
+
+* Set and use `transfer.connectivityCheck = auto` in git config.
+
+---
+
 ### 4.0.34
 
 * Added a new alias to print all colors
